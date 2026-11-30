@@ -22,12 +22,14 @@ python payout.py examples/amazon.tsv examples/receipts.csv --amazon-v2 --settlem
 
 - 平台输入：Amazon [Flat File V2 TSV](https://developer-docs.amazon/sp-api/docs/report-type-values-settlement) 读取结算汇总行，不合计交易明细。通用 CSV 用 `id,date,currency,amount`，不加 `--amazon-v2`。
 - 收款 CSV：`date,currency,amount,settlement_id`。最后一列可缺省；仅在你已确认对应关系时填入平台结算编号。银行 Trace ID 不是 Amazon settlement ID。用 `--bank-columns 日期 币种 金额 结算编号` 映射其他列名。CSV 使用 UTF-8，日期使用 ISO 格式。
-- 设置 `--coverage 起日 止日` 为实际流水覆盖区间；`--window` 控制候选窗口，默认 5 个日历日，仅用于筛查，不是到账承诺。只按同币种匹配，金额使用十进制计算。
+- `--coverage 起日 止日` 仅用于你已确认完整、连续且属于目标收款账户的流水区间（含首尾两日）。`--window` 默认从结算日起向后查 5 个日历日，仅用于筛查，不是到账承诺。只按同币种匹配，金额使用十进制计算。
 - 若 Amazon 先付到收款服务商，再提现到银行，应优先核对服务商流水。若手里只有最终银行流水，使用 `--indirect`，工具不会声称验证了第一段回款。不猜汇率，不验证拆分/合并付款，不写账。
+
+**虚构例子：流水有缺口。** 手里的流水只覆盖 11 月 1–10 日和 13–30 日。一笔 11 月 10 日结算的款，默认会查到 11 月 15 日，不能把两份流水写成 `--coverage 2026-11-01 2026-11-30`。先补齐 11–12 日的流水；补齐前不传 `--coverage`，无匹配时会显示 `coverage_unverified`（覆盖未验证），而不是 `not_found_in_statement`（在声明覆盖的流水中未找到）。没有交易的日子也可能有完整覆盖，不要用第一笔和最后一笔交易的日期推断覆盖范围。
 
 ## English
 
-Offline reconciliation for Amazon Flat File V2 TSV or generic payout CSV against the receiving account's CSV. An exact trusted ID, currency, amount and review window can establish a match in the supplied statement. An amount/date-only match is a candidate, not confirmation. If a payment provider receives the payout first, a final bank statement alone cannot verify the first leg; use `--indirect`. See the synthetic demo above. Run tests with `python -m unittest -v`.
+Offline reconciliation for Amazon Flat File V2 TSV or generic payout CSV against the receiving account's CSV. An exact trusted ID, currency, amount and review window can establish a match in the supplied statement. An amount/date-only match is a candidate, not confirmation. If a payment provider receives the payout first, a final bank statement alone cannot verify the first leg; use `--indirect`. Use `--coverage` only for a verified, complete, contiguous period for the correct receiving account. If exports have a gap in the search window, omit `--coverage`: an unmatched payout then reports `coverage_unverified`. Transaction dates alone do not establish statement coverage. See the synthetic demo above. Run tests with `python -m unittest -v`.
 
 Please report issues with fictional data, not customer or bank records. MIT.
 
