@@ -25,6 +25,7 @@ def rows(stream, columns, *, delimiter=",", mark=".", native=False, credit=False
     headers = reader.fieldnames or []
     if len(set(headers)) != len(headers) or not set(columns[:4 if not credit else 3]).issubset(headers):
         raise ValueError("missing or duplicate input columns: expected " + ", ".join(columns[:4 if not credit else 3]))
+    detail_lines, summary_refs = {}, set()
     for r in reader:
         try:
             if None in r or None in r.values():
@@ -35,6 +36,8 @@ def rows(stream, columns, *, delimiter=",", mark=".", native=False, credit=False
             else:
                 ref, d, c, amount = raw
                 if native and not any((d, c, amount)):
+                    if ref:
+                        detail_lines.setdefault(ref, reader.line_num)
                     continue
                 if not ref:
                     raise ValueError("missing settlement ID")
@@ -43,9 +46,25 @@ def rows(stream, columns, *, delimiter=",", mark=".", native=False, credit=False
             d, amount = day(d), money(amount, mark)
             if credit and amount <= 0:
                 continue
+            if native:
+                summary_refs.add(ref)
             yield ref, d, c, amount, reader.line_num
         except ValueError as ex:
             raise ValueError(f"line {reader.line_num}: {ex}") from ex
+    if summary_refs:
+        missing_count = 0
+        first_missing = None
+        for ref, line in detail_lines.items():
+            if ref not in summary_refs:
+                missing_count += 1
+                if first_missing is None:
+                    first_missing = ref, line
+        if first_missing is not None:
+            ref, line = first_missing
+            raise ValueError(
+                f"line {line}: settlement {ref!r} has detail rows but no summary "
+                f"({missing_count} settlement ID(s) missing summaries); check the supplied report"
+            )
 
 def check(settlements, receipts, *, native=False, decimal_mark=".", bank_decimal=".",
           coverage=None, indirect=False, bank_columns=("date","currency","amount","settlement_id"),

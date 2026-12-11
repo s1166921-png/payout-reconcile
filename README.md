@@ -21,6 +21,7 @@ python payout.py examples/amazon.tsv examples/receipts.csv --amazon-v2 --settlem
 样例故意含差异。退出码 `0` 无待复核项；`1` 有待复核项（仍输出 JSON）；`2` 输入错误。结果包含原始行号。
 
 - 平台输入：Amazon [Flat File V2 TSV](https://developer-docs.amazon/sp-api/docs/report-type-values-settlement) 读取结算汇总行，不合计交易明细。通用 CSV 用 `id,date,currency,amount`，不加 `--amazon-v2`。
+- Amazon TSV 中如有带编号的明细却缺少对应汇总行，返回输入错误 `2`，不输出部分对账结果；不以明细或银行记录反推结算金额。整笔结算若在 TSV 中完全不存在，仍需独立的应收文件清单才能发现。
 - 收款 CSV：`date,currency,amount,settlement_id`。最后一列可缺省；仅在你已确认对应关系时填入平台结算编号。银行 Trace ID 不是 Amazon settlement ID。用 `--bank-columns 日期 币种 金额 结算编号` 映射其他列名。CSV 使用 UTF-8，日期使用 ISO 格式。
 - `--coverage 起日 止日` 仅用于你已确认完整、连续且属于目标收款账户的流水区间（含首尾两日）。`--window` 默认从结算日起向后查 5 个日历日，仅用于筛查，不是到账承诺。只按同币种匹配，金额使用十进制计算。
 - 若 Amazon 先付到收款服务商，再提现到银行，应优先核对服务商流水。若手里只有最终银行流水，使用 `--indirect`，工具不会声称验证了第一段回款。不猜汇率，不验证拆分/合并付款，不写账。
@@ -30,6 +31,8 @@ python payout.py examples/amazon.tsv examples/receipts.csv --amazon-v2 --settlem
 ## English
 
 Offline reconciliation for Amazon Flat File V2 TSV or generic payout CSV against the receiving account's CSV. An exact trusted ID, currency, amount and review window can establish a match in the supplied statement. An amount/date-only match is a candidate, not confirmation. If a payment provider receives the payout first, a final bank statement alone cannot verify the first leg; use `--indirect`. Use `--coverage` only for a verified, complete, contiguous period for the correct receiving account. If exports have a gap in the search window, omit `--coverage`: an unmatched payout then reports `coverage_unverified`. Transaction dates alone do not establish statement coverage. See the synthetic demo above. Run tests with `python -m unittest -v`.
+
+In Amazon V2 mode, a settlement ID found on a detail row without a matching summary is an input error (exit `2`), not a partial success. A missing settlement that leaves no ID in the file cannot be detected without an independent manifest.
 
 Please report issues with fictional data, not customer or bank records. MIT.
 
